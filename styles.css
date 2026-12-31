@@ -1,0 +1,553 @@
+/* =============================================================
+   1. RESET DE BASE
+   On neutralise les marges par défaut + on passe tout en
+   border-box (padding et border inclus dans la largeur).
+   ============================================================= */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* =============================================================
+   2. GESTION DES ÉTATS
+   Le JS posera un attribut data-etat sur <body> :
+     - "compte"      → compte à rebours visible
+     - "video"       → vidéo en cours (slideshow et étoiles cachés)
+     - "bonne-annee" → message du Nouvel An
+   Ces règles permettent de masquer / afficher les couches
+   décoratives en une seule ligne côté JS.
+   ============================================================= */
+body[data-etat="video"] #slideshow,
+body[data-etat="video"] #voile,
+body[data-etat="video"] #etoiles,
+body[data-etat="bonne-annee"] #slideshow,
+body[data-etat="bonne-annee"] #voile,
+body[data-etat="bonne-annee"] #etoiles {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Transition douce d'opacité (les couches apparaissent/disparaissent
+   proprement au changement d'état) */
+#slideshow, #voile, #etoiles {
+  transition: opacity 1.2s ease;
+}
+
+/* L'attribut HTML "hidden" doit toujours gagner, même si un
+   élément a par ailleurs display: flex ou block. */
+[hidden] {
+  display: none !important;
+}
+
+/* =============================================================
+   3. BODY
+   - Dégradé sombre type nébuleuse
+   - Flex pour centrer l'état "compte à rebours"
+   - overflow: hidden pour éviter les scrollbars inutiles
+   ============================================================= */
+body {
+  min-height: 100vh;
+  font-family: 'Rajdhani', sans-serif;
+  background: radial-gradient(ellipse at top, #1a1a4e 0%, #05052b 50%, #000010 100%);
+  color: #fff;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* =============================================================
+   4. COUCHE — SLIDESHOW DES 8 IMAGES DE SAISONS
+   - fixed inset:0 → plein écran
+   - z-index 0 → tout en bas
+   - Chaque image .slide a opacity 0 ; JS ajoute .active
+     à tour de rôle pour la faire apparaître.
+   ============================================================= */
+.slideshow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;              /* remplit l'écran sans déformer */
+  opacity: 0;
+  transition: opacity 1.5s ease;   /* fondu enchaîné 1,5 s */
+  /* Légère augmentation de la luminosité pour rester vivant sous le voile */
+  filter: brightness(0.9) saturate(1.05);
+}
+
+/* L'image active : visible + animation Ken Burns */
+.slide.active {
+  opacity: 1;
+  animation: kenburns 7s ease-out forwards;
+}
+
+/* Ken Burns : zoom lent + très léger panoramique.
+   "forwards" garde la valeur finale jusqu'à la fin. */
+@keyframes kenburns {
+  0%   { transform: scale(1.00) translate(0, 0); }
+  100% { transform: scale(1.08) translate(-1%, -1%); }
+}
+
+/* =============================================================
+   5. COUCHE — VOILE SOMBRE PAR-DESSUS LE SLIDESHOW
+   Améliore la lisibilité du texte par-dessus.
+   z-index 1 → au-dessus du slideshow.
+   ============================================================= */
+.voile {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, rgba(5, 5, 40, 0.55) 0%, rgba(0, 0, 16, 0.85) 100%),
+    linear-gradient(180deg, rgba(0, 0, 20, 0.4), rgba(0, 0, 20, 0.7));
+}
+
+/* =============================================================
+   6. COUCHES — CANVAS ÉTOILES ET FEUX D'ARTIFICE
+   - .canvas-plein : plein écran, non cliquable
+   - z-index respectifs : 2 (étoiles) et 4 (feux)
+   - pointer-events:none → les clics passent à travers
+   ============================================================= */
+.canvas-plein {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#etoiles { z-index: 2; }
+#feux    { z-index: 4; }
+
+/* =============================================================
+   7. COUCHE — VIDÉO
+   - z-index 3 → entre étoiles et feux (les feux peuvent
+     être dessinés par-dessus la vidéo)
+   - object-fit: contain → on voit toute l'image, quitte à
+     avoir des bandes noires
+   - background noir → comble les bandes si la vidéo ne
+     remplit pas tout l'écran
+   ============================================================= */
+.video {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  background: #000;
+  object-fit: contain;
+}
+
+/* =============================================================
+   8. COUCHE — BOUTON « ACTIVER LE SON »
+   - Position fixe en bas au centre
+   - Semi-transparent, discret
+   - Effet pulse léger pour attirer l'œil sans agresser
+   - La classe .urgent (ajoutée par le JS quand le son est
+     bloqué) rend le bouton plus visible
+   ============================================================= */
+.btn-son {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  padding: 12px 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 215, 0, 0.5);
+  background: rgba(20, 20, 60, 0.65);
+  color: #ffd700;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 0.9rem;
+  letter-spacing: 2px;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 0 20px rgba(255, 215, 0, 0.25);
+  animation: pulse-bouton 2.2s ease-in-out infinite;
+  transition: transform 0.2s, background 0.3s, box-shadow 0.3s;
+}
+
+.btn-son:hover {
+  background: rgba(40, 40, 90, 0.85);
+  box-shadow: 0 0 30px rgba(255, 215, 0, 0.5);
+  transform: translateX(-50%) scale(1.05);
+}
+
+/* Variante "urgent" : le son est bloqué, on insiste */
+.btn-son.urgent {
+  background: rgba(255, 215, 0, 0.15);
+  border-color: #ffd700;
+  box-shadow: 0 0 35px rgba(255, 215, 0, 0.55);
+  font-weight: 700;
+}
+
+@keyframes pulse-bouton {
+  0%, 100% { box-shadow: 0 0 20px rgba(255, 215, 0, 0.25); }
+  50%      { box-shadow: 0 0 30px rgba(255, 215, 0, 0.55); }
+}
+
+/* =============================================================
+   9. ÉTAT 1 — COMPTE À REBOURS
+   ============================================================= */
+
+/* Conteneur principal : centré dans le body flex */
+.conteneur {
+  position: relative;
+  z-index: 5;                 /* au-dessus des canvas/décor */
+  text-align: center;
+  padding: 20px;
+  max-width: 1000px;
+  width: 100%;
+}
+
+/* TITRE — "Nouvel An 2026"
+   Dégradé doré animé + léger halo */
+.titre {
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(1.5rem, 5vw, 3rem);
+  font-weight: 900;
+  letter-spacing: 4px;
+  margin-bottom: 40px;
+  background: linear-gradient(90deg, #ffd700, #fff8dc, #ff6b6b, #ffd700);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: brillance 3s linear infinite;
+  filter: drop-shadow(0 0 20px rgba(255, 215, 0, 0.5));
+}
+
+/* Fait glisser le dégradé → effet "lumière qui coule" */
+@keyframes brillance {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+
+/* COMPTEUR — rangée des 4 blocs */
+.compteur {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 30px;
+}
+
+/* CHAQUE BLOC (jours / heures / minutes / secondes)
+   - position:relative pour placer les pseudo-éléments
+   - overflow:hidden pour couper la bordure rotative
+   - backdrop-filter → effet verre dépoli */
+.bloc {
+  position: relative;
+  padding: 24px 20px;
+  min-width: 120px;
+  border-radius: 16px;
+  background: rgba(10, 10, 40, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  overflow: hidden;
+  transition: transform 0.3s;
+}
+
+/* Bordure néon rotative (::before)
+   - inset:-50% → élément 2× plus grand que le bloc
+   - conic-gradient → dégradé circulaire multicolore
+   - animation rotation → le faisceau tourne en continu
+   - l'overflow:hidden du parent coupe ce qui dépasse */
+.bloc::before {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    #ffd700 90deg,
+    #ff6b6b 180deg,
+    #4ecdc4 270deg,
+    transparent 360deg
+  );
+  animation: tourne 4s linear infinite;
+  z-index: 0;
+}
+
+@keyframes tourne {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* Masque intérieur (::after)
+   - inset:2px → laisse 2px de bordure visible
+   - fond opaque pour recouvrir le centre de la bordure */
+.bloc::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: rgba(10, 10, 40, 0.92);
+  border-radius: 14px;
+  z-index: 1;
+}
+
+/* Le contenu (chiffre + label) passe AU-DESSUS des pseudo-éléments */
+.bloc span,
+.bloc small {
+  position: relative;
+  z-index: 2;
+}
+
+/* LE GRAND CHIFFRE
+   - Dégradé vertical blanc → or → orange
+   - Double drop-shadow pour halo doré + halo rouge
+   - tabular-nums → chiffres de largeur égale (pas de saut) */
+.bloc span {
+  display: block;
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(2.5rem, 8vw, 4.5rem);
+  font-weight: 900;
+  line-height: 1;
+  background: linear-gradient(180deg, #ffffff, #ffd700 50%, #ff8c00);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter:
+    drop-shadow(0 0 15px rgba(255, 215, 0, 0.9))
+    drop-shadow(0 0 30px rgba(255, 100, 100, 0.5));
+  font-variant-numeric: tabular-nums;
+}
+
+/* LE PETIT LABEL (jours, heures...) */
+.bloc small {
+  display: block;
+  margin-top: 10px;
+  font-size: 0.9rem;
+  color: #a8a8d0;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  font-weight: 600;
+}
+
+/* BARRE DE PROGRESSION DE L'ANNÉE */
+.barre-progression {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 0 10px;
+}
+
+.barre-fond {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: 0 0 10px rgba(255, 215, 0, 0.25);
+}
+
+.barre-remplie {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #ffd700, #ff6b6b, #4ecdc4);
+  background-size: 200% 100%;
+  border-radius: 3px;
+  transition: width 0.5s ease;
+  animation: brillance 3s linear infinite;
+  box-shadow: 0 0 15px rgba(255, 215, 0, 0.8);
+}
+
+.barre-label {
+  margin-top: 8px;
+  font-size: 0.85rem;
+  color: #a8a8d0;
+  letter-spacing: 2px;
+}
+
+/* =============================================================
+   10. ÉTAT 3 — BONNE ANNÉE
+   Plein écran, superposé à tout le reste.
+   Structure :
+     1. image montagnes (fond)
+     2. voile dégradé (lisibilité)
+     3. canvas particules (scintillement)
+     4. texte « Bonne année »
+   ============================================================= */
+.bonne-annee {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Image support : plein écran, recadrée, légèrement assombrie */
+.fond-montagnes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.85) saturate(1.05);
+  z-index: 0;
+}
+
+/* Voile dégradé pour lisibilité du texte (surtout sur mobile) */
+.voile-bonne-annee {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse at center, rgba(0, 0, 30, 0.25) 0%, rgba(0, 0, 20, 0.75) 100%);
+}
+
+/* Canvas des particules dorées */
+.particules {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Texte « 🎉 Bonne année XXXX 🎉 »
+   - Dégradé doré animé
+   - Pulsation douce
+   - Halo lumineux */
+/* =============================================================
+   10. ÉTAT 3 — BONNE ANNÉE (style élégant doré)
+   ============================================================= */
+
+/* Voile plus sombre pour un rendu sobre et lisible */
+.voile-bonne-annee {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse at center, rgba(5, 5, 15, 0.55) 0%, rgba(0, 0, 0, 0.88) 100%);
+}
+
+/* Bloc central */
+.message-bonne-annee {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 24px;
+  user-select: none;
+}
+
+/* Ornements (lignes + losange) */
+.ornement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: min(420px, 78vw);
+}
+
+.ornement .ligne {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #b89055, transparent);
+}
+
+.ornement .losange {
+  width: 7px;
+  height: 7px;
+  background: #c9a563;
+  transform: rotate(45deg);
+  box-shadow: 0 0 8px rgba(201, 165, 99, 0.4);
+}
+
+.ornement.haut { margin-bottom: 22px; }
+.ornement.bas  { margin: 22px 0 26px; }
+
+/* « Bonne année » */
+.ba-titre {
+  font-family: 'Cinzel', 'Times New Roman', serif;
+  font-size: clamp(1.9rem, 5vw, 3.6rem);
+  font-weight: 400;
+  letter-spacing: 2px;
+  line-height: 1.15;
+  background: linear-gradient(180deg, #e8d5b0 0%, #c49f62 55%, #8f6a38 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.85));
+}
+
+/* L'année en très grand */
+.ba-annee {
+  font-family: 'Cinzel', 'Times New Roman', serif;
+  font-size: clamp(4rem, 13vw, 8.5rem);
+  font-weight: 500;
+  letter-spacing: 4px;
+  line-height: 1;
+  margin-top: 6px;
+  background: linear-gradient(180deg, #f0dfbe 0%, #cfa96a 50%, #99723d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 14px rgba(0, 0, 0, 0.9));
+}
+
+/* Petit vœu */
+.ba-souhait {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: clamp(1rem, 2.3vw, 1.35rem);
+  font-weight: 400;
+  color: #e2dcd0;
+  line-height: 1.6;
+  letter-spacing: 0.5px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+}
+
+/* =============================================================
+   11. RESPONSIVE — MOBILE
+   ============================================================= */
+@media (max-width: 600px) {
+  .bloc {
+    min-width: 75px;
+    padding: 18px 10px;
+  }
+  .compteur { gap: 10px; }
+  .bloc small { font-size: 0.7rem; letter-spacing: 2px; }
+  .btn-son {
+    bottom: 16px;
+    padding: 10px 18px;
+    font-size: 0.8rem;
+  }
+  .titre { letter-spacing: 2px; }
+  .ba-annee { letter-spacing: 2px; }
+  .ornement { width: 85vw; }
+}
+
+/* =============================================================
+   12. ACCESSIBILITÉ — prefers-reduced-motion
+   Si l'utilisateur a désactivé les animations dans son
+   système, on fige tout (pas de rotation, pas de zoom,
+   pas de pulse). Le site reste parfaitement lisible.
+   ============================================================= */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .slide.active {
+    /* Sans animation Ken Burns, on garde juste l'image fixe */
+    transform: none;
+  }
+}

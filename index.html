@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Compte à rebours et célébration du Nouvel An">
+  <title>Compte à rebours - Nouvel An</title>
+
+  <!-- =========================================================
+       POLICES GOOGLE FONTS 
+       - Orbitron : sci-fi, pour les chiffres et titres
+       - Rajdhani : texte secondaire
+       preconnect → accélère la connexion aux serveurs Google
+       ========================================================= -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600&family=Cinzel:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- =========================================================
+       PRÉCHARGEMENT DE L'IMAGE « NOUVEL AN »
+       On demande au navigateur de télécharger cette image
+       en priorité pour qu'elle soit prête au moment du passage
+       à l'état « Bonne année ».
+       ========================================================= -->
+  <link rel="preload" as="image" href="assets/images/00-montagnes.webp">
+
+  <!-- Feuille de style externe (Brique 2) -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+  <!-- =========================================================
+       COUCHE 1 — SLIDESHOW DES 8 IMAGES DE SAISONS
+       Rôle : fond décoratif du compte à rebours.
+       - Toutes les images sont dans le DOM, le JS ajoute/retire
+         la classe .active à tour de rôle pour faire défiler.
+       - aria-hidden="true" → décoratif pour les lecteurs d'écran
+       ========================================================= -->
+  <div id="slideshow" class="slideshow" aria-hidden="true">
+    <img src="assets/images/01-printemps-riviere.webp" alt="" class="slide">
+    <img src="assets/images/02-printemps-cerisiers.webp" alt="" class="slide">
+    <img src="assets/images/03-ete-lavande.webp" alt="" class="slide">
+    <img src="assets/images/04-ete-ble.webp" alt="" class="slide">
+    <img src="assets/images/05-ete-cote.webp" alt="" class="slide">
+    <img src="assets/images/06-automne-foret.webp" alt="" class="slide">
+    <img src="assets/images/07-hiver-cabane.webp" alt="" class="slide">
+    <img src="assets/images/08-hiver-perce-neige.webp" alt="" class="slide">
+  </div>
+
+  <!-- Voile sombre par-dessus le slideshow → améliore la lisibilité du texte -->
+  <div id="voile" class="voile" aria-hidden="true"></div>
+
+  <!-- =========================================================
+       COUCHE 2 — CIEL ÉTOILÉ (canvas plein écran)
+       Ajoute une ambiance scintillante sur le slideshow.
+       (Le CSS décidera de son opacité selon l'état.)
+       ========================================================= -->
+  <canvas id="etoiles" class="canvas-plein" aria-hidden="true"></canvas>
+
+  <!-- =========================================================
+       COUCHE 3 — FEUX D'ARTIFICE
+       Canvas par-dessus tout, utilisé au moment de minuit.
+       pointer-events:none (défini en CSS) pour laisser passer
+       les clics.
+       ========================================================= -->
+  <canvas id="feux" class="canvas-plein" aria-hidden="true"></canvas>
+
+  <!-- =========================================================
+       COUCHE 4 — VIDÉO DU NOUVEL AN
+       - playsinline : lecture intégrée sur iOS (pas de plein écran forcé)
+       - preload="none" : on charge la vidéo au bon moment via JS
+       - muted : indispensable pour que l'autoplay ne soit pas
+         bloqué. Le JS tentera ensuite d'activer le son.
+       - hidden : masquée tant qu'on n'est pas au déclenchement
+       ========================================================= -->
+  <video id="video" class="video" playsinline preload="none" muted hidden>
+    <source src="assets/video/nouvel-an.mp4" type="video/mp4">
+    Votre navigateur ne supporte pas la lecture vidéo.
+  </video>
+
+  <!-- =========================================================
+       BOUTON « ACTIVER LE SON »
+       Fallback si le navigateur bloque le son automatique.
+       Affiché par le JS seulement quand nécessaire.
+       ========================================================= -->
+  <button id="btn-son" class="btn-son" type="button" hidden>
+    🔊 Activer le son
+  </button>
+
+  <!-- =========================================================
+       ÉTAT 1 — COMPTE À REBOURS
+       Visible du 2 janvier au 31 décembre (avant minuit).
+       ========================================================= -->
+  <main id="etat-compte" class="conteneur">
+    <h1 id="titre" class="titre">Chargement…</h1>
+
+    <div class="compteur" role="timer">
+      <div class="bloc">
+        <span id="jours">00</span>
+        <small>jours</small>
+      </div>
+      <div class="bloc">
+        <span id="heures">00</span>
+        <small>heures</small>
+      </div>
+      <div class="bloc">
+        <span id="minutes">00</span>
+        <small>minutes</small>
+      </div>
+      <div class="bloc">
+        <span id="secondes">00</span>
+        <small>secondes</small>
+      </div>
+    </div>
+
+    <!-- Barre de progression de l'année en cours -->
+    <div class="barre-progression">
+      <div class="barre-fond">
+        <div id="barre-remplie" class="barre-remplie"></div>
+      </div>
+      <p id="barre-label" class="barre-label">Année en cours : 0 %</p>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       ÉTAT 3 — BONNE ANNÉE
+       Visible toute la journée du 1er janvier.
+       - hidden : masqué tant qu'on n'y est pas
+       - L'image montagnes reste affichée jusqu'à 23:59:59
+       ========================================================= -->
+  <section id="etat-bonne-annee" class="bonne-annee" hidden>
+
+    <!-- Image support fixe : montagnes enneigées -->
+    <img class="fond-montagnes" src="assets/images/00-montagnes.webp" alt="">
+
+    <!-- Voile dégradé pour la lisibilité du texte -->
+    <div class="voile-bonne-annee" aria-hidden="true"></div>
+
+    <!-- Particules dorées scintillantes autour du texte -->
+    <canvas id="particules" class="particules" aria-hidden="true"></canvas>
+
+    <!-- Texte principal « Bonne année » -->
+        <!-- Bloc « Bonne année » style élégant doré -->
+    <div id="message-bonne-annee" class="message-bonne-annee">
+      <div class="ornement haut" aria-hidden="true">
+        <span class="ligne"></span>
+        <span class="losange"></span>
+        <span class="ligne"></span>
+      </div>
+
+      <h2 class="ba-titre">Bonne année</h2>
+      <p id="annee-ba" class="ba-annee">2027</p>
+
+      <div class="ornement bas" aria-hidden="true">
+        <span class="ligne"></span>
+      </div>
+
+      <p class="ba-souhait">
+        Que cette année vous apporte<br>
+        joie, lumière et de beaux moments.
+      </p>
+    </div>
+  </section>
+
+  <!-- Script principal (Briques 3 à 6) -->
+  <script src="script.js"></script>
+</body>
+</html>
